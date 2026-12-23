@@ -1,8 +1,9 @@
 {
-  "name": "Sync NewtonIcons",
-  "id": "newtonicons-sync",
+  "name": "NewtonIcons",
+  "id": "newtonicons",
   "api": "1.0.0",
   "main": "code.js",
+  "ui": "ui.html",
   "editorType": [
     "figma"
   ],

@@ -84,23 +84,21 @@ source has several weights on iOS; Android gets its Regular drawing only.
 everything else. Use these in design tools: the files in `icons/` are SF Symbol template sheets,
 which Figma imports as the whole sheet.
 
-Designers do not import the SVGs. The icons are components in the **NewtonIcons** Figma file,
-which is published as a team library: in any Figma file, open Assets > Libraries and switch on
-NewtonIcons.
+Designers use the **NewtonIcons plugin** (`figma-plugin/`): a panel that lists every icon in
+`svg/` with a search box. Clicking an icon inserts it into the current page as a 24 × 24 frame.
 
-Figma cannot read this repository by itself, so after icons change here, whoever maintains that
-file brings them over:
+Install, once per computer, in the Figma desktop app:
 
-1. Open the NewtonIcons Figma file in the Figma desktop app.
-2. Run Plugins > Development > Sync NewtonIcons. It adds new icons, redraws changed ones in place
-   (designs using them stay linked) and lists icons that were removed here without deleting them.
-3. Publish the library (Assets > Libraries > Publish). Designers then accept the update.
+1. Get the `figma-plugin` folder onto the computer (a checkout of this repository, or download
+   the folder from GitHub).
+2. In any design file: Plugins > Development > Import plugin from manifest, and choose
+   `figma-plugin/manifest.json`.
+3. Run it from Plugins > Development > NewtonIcons.
 
-Installing the plugin, once per computer: Plugins > Development > Import plugin from manifest,
-and choose `figma-plugin/manifest.json` from a checkout of this repository.
-
-New icons go into `icons/` here first, never straight into the Figma file: the plugin only copies
-from the repository to Figma.
+Updates: the plugin fetches the icons from this repository every time it opens, so a new or
+redrawn icon appears in the panel as soon as it is released here, with nothing to reinstall. An
+icon already placed in a design is a copy and does not change; insert it again to get the new
+drawing.
 
 ## Check a change locally
 

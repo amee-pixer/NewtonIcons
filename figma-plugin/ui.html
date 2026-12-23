@@ -1,0 +1,52 @@
+<style>
+  body { margin: 0; font: 12px Inter, system-ui, sans-serif; color: var(--figma-color-text); background: var(--figma-color-bg); }
+  #search { box-sizing: border-box; width: calc(100% - 24px); margin: 12px; padding: 8px; border: 1px solid var(--figma-color-border); border-radius: 6px; background: var(--figma-color-bg); color: inherit; font: inherit; }
+  #grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 0 12px 12px; }
+  button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px 8px; border: 0; border-radius: 6px; background: none; color: var(--figma-color-text-secondary); font: 10px Inter, system-ui, sans-serif; cursor: pointer; overflow: hidden; }
+  button:hover { background: var(--figma-color-bg-hover); }
+  button img { width: 24px; height: 24px; }
+  .figma-dark button img { filter: invert(1); }
+  button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { padding: 24px 12px; text-align: center; color: var(--figma-color-text-secondary); }
+</style>
+<input id="search" placeholder="Search icons" autofocus />
+<div id="status">Loading icons…</div>
+<div id="grid"></div>
+<script>
+  var icons = [];
+  var grid = document.getElementById('grid');
+  // Not "status": that name is a built-in window property and would turn the element into text.
+  var notice = document.getElementById('status');
+  var search = document.getElementById('search');
+
+  function render() {
+    var query = search.value.trim().toLowerCase();
+    var shown = icons.filter(function (icon) { return icon.name.indexOf(query) !== -1; });
+    grid.textContent = '';
+    shown.forEach(function (icon) {
+      var button = document.createElement('button');
+      button.title = icon.name;
+      var image = document.createElement('img');
+      // As an image, so nothing inside the SVG can run in this panel.
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(icon.svg);
+      var label = document.createElement('span');
+      label.textContent = icon.name.replace(/^newton\./, '');
+      button.appendChild(image);
+      button.appendChild(label);
+      button.onclick = function () {
+        parent.postMessage({ pluginMessage: { type: 'insert', name: icon.name } }, '*');
+      };
+      grid.appendChild(button);
+    });
+    if (icons.length) notice.textContent = 'No icon matches.';
+    notice.style.display = shown.length ? 'none' : 'block';
+  }
+
+  search.oninput = render;
+  onmessage = function (event) {
+    var message = event.data.pluginMessage;
+    if (!message) return;
+    if (message.type === 'icons') { icons = message.icons; render(); }
+    if (message.type === 'error') notice.textContent = 'Could not load icons: ' + message.message;
+  };
+</script>
