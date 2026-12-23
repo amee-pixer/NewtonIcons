@@ -84,9 +84,23 @@ source has several weights on iOS; Android gets its Regular drawing only.
 everything else. Use these in design tools: the files in `icons/` are SF Symbol template sheets,
 which Figma imports as the whole sheet.
 
-There is no Figma library yet. The plan is a NewtonIcons Figma file with one component per icon,
-built from `svg/` and published as a team library; until then, drag the files from `svg/` into
-Figma.
+Designers do not import the SVGs. The icons are components in the **NewtonIcons** Figma file,
+which is published as a team library: in any Figma file, open Assets > Libraries and switch on
+NewtonIcons.
+
+Figma cannot read this repository by itself, so after icons change here, whoever maintains that
+file brings them over:
+
+1. Open the NewtonIcons Figma file in the Figma desktop app.
+2. Run Plugins > Development > Sync NewtonIcons. It adds new icons, redraws changed ones in place
+   (designs using them stay linked) and lists icons that were removed here without deleting them.
+3. Publish the library (Assets > Libraries > Publish). Designers then accept the update.
+
+Installing the plugin, once per computer: Plugins > Development > Import plugin from manifest,
+and choose `figma-plugin/manifest.json` from a checkout of this repository.
+
+New icons go into `icons/` here first, never straight into the Figma file: the plugin only copies
+from the repository to Figma.
 
 ## Check a change locally
 

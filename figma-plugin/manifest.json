@@ -1,0 +1,17 @@
+{
+  "name": "Sync NewtonIcons",
+  "id": "newtonicons-sync",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "https://api.github.com",
+      "https://raw.githubusercontent.com"
+    ],
+    "reasoning": "Reads the icon SVGs from the NewtonIcons GitHub repository."
+  }
+}
