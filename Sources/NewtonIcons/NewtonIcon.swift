@@ -10,6 +10,7 @@ public enum NewtonIcon: String, CaseIterable, Sendable {
     case `label` = "newton.label"
     case `link` = "newton.link"
     case `mailDot` = "newton.mail.dot"
+    case `mail` = "newton.mail"
     case `print` = "newton.print"
     case `share` = "newton.share"
     case `spam` = "newton.spam"

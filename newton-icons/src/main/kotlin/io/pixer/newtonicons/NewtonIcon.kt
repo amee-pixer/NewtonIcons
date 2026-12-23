@@ -14,6 +14,7 @@ enum class NewtonIcon(val resId: Int, val isTemplate: Boolean) {
     Label(R.drawable.newton_ic_label, true),
     Link(R.drawable.newton_ic_link, true),
     MailDot(R.drawable.newton_ic_mail_dot, true),
+    Mail(R.drawable.newton_ic_mail, true),
     Print(R.drawable.newton_ic_print, true),
     Share(R.drawable.newton_ic_share, true),
     Spam(R.drawable.newton_ic_spam, true),
