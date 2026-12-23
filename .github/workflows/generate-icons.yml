@@ -31,7 +31,7 @@ jobs:
       - run: npm run generate
       - name: Commit and tag a release
         run: |
-          git add -A Sources newton-icons
+          git add -A Sources newton-icons svg
           if git diff --cached --quiet; then
             echo "Generated files are already up to date; nothing to release."
             exit 0

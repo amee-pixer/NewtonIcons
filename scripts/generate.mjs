@@ -14,6 +14,8 @@ const ICONS_DIR = path.join(root, 'icons');
 const XCASSETS = path.join(root, 'Sources/NewtonIcons/Resources/Icons.xcassets');
 const SWIFT_ENUM = path.join(root, 'Sources/NewtonIcons/NewtonIcon.swift');
 const DRAWABLES = path.join(root, 'newton-icons/src/main/res/drawable');
+// One plain SVG per icon, for design tools such as Figma that cannot read a symbol template.
+const PLAIN_SVGS = path.join(root, 'svg');
 const KOTLIN_PACKAGE = 'io.pixer.newtonicons';
 const KOTLIN_ENUM = path.join(
   root,
@@ -155,8 +157,10 @@ for (const icon of icons) {
 
 await rm(XCASSETS, { recursive: true, force: true });
 await rm(DRAWABLES, { recursive: true, force: true });
+await rm(PLAIN_SVGS, { recursive: true, force: true });
 await mkdir(XCASSETS, { recursive: true });
 await mkdir(DRAWABLES, { recursive: true });
+await mkdir(PLAIN_SVGS, { recursive: true });
 await mkdir(path.dirname(KOTLIN_ENUM), { recursive: true });
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
@@ -191,6 +195,7 @@ for (const icon of icons) {
     );
   }
   await writeFile(path.join(DRAWABLES, ANDROID_PREFIX + icon.snake + '.xml'), icon.xml);
+  await writeFile(path.join(PLAIN_SVGS, icon.file), icon.svg + '\n');
 }
 
 await writeFile(

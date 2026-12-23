@@ -72,6 +72,16 @@ Icon(
 `resId` is a normal drawable, so it also works in XML views (`setImageResource`). An SF Symbol
 source has several weights on iOS; Android gets its Regular drawing only.
 
+## Figma and other design tools
+
+`svg/` holds one plain SVG per icon (its Regular drawing, centred in a 24 × 24 box), generated with
+everything else. Use these in design tools: the files in `icons/` are SF Symbol template sheets,
+which Figma imports as the whole sheet.
+
+Designers do not import the SVGs themselves. The icons are components in the **NewtonIcons** Figma
+file, published as a team library: in any Figma file, open Assets > Libraries and switch on
+NewtonIcons. When icons change here, that file is updated from `svg/` and republished.
+
 ## Check a change locally
 
 ```bash
