@@ -14,7 +14,9 @@ source; everything else is generated from them and committed.
 2. Push it to `main` (or upload it to `icons/` on github.com). Nothing else: the
    `Generate icons` workflow runs the generator, commits the generated files and tags the next
    version. A bad SVG fails the workflow and releases nothing; GitHub emails you the reason.
-3. In each app, update the package to the new version and rebuild.
+3. In each app, get the new version (Xcode: File > Packages > Update to Latest Package Versions)
+   and rebuild. A removed or renamed icon is a major version, which that menu will not pick up:
+   raise the package's version rule in the project by hand.
 
 To preview locally before pushing, run `npm install` once, then `npm run generate`.
 
@@ -26,7 +28,12 @@ patch, a renamed or removed icon a major one (it breaks the apps at compile time
 
 ## iOS
 
-Xcode: File > Add Package Dependencies, then this repository's URL.
+This repository is private, so first give Xcode a GitHub account that can read it: Xcode >
+Settings > Source Control > add a GitHub account with a personal access token (scopes `repo`,
+`admin:public_key`, `user`).
+
+Then: File > Add Package Dependencies, paste this repository's URL, and add the `NewtonIcons`
+product to the app target.
 
 ```swift
 import NewtonIcons
