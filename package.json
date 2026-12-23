@@ -1,0 +1,11 @@
+{
+  "name": "newton-icons-generator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate.mjs"
+  },
+  "devDependencies": {
+    "svg2vectordrawable": "^2.9.1"
+  }
+}
