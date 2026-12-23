@@ -1,0 +1,59 @@
+name: Generate icons
+
+# When the SVG sources change on main, run the generator, commit what it produced and tag a
+# release, so adding an icon needs no local command. A bad SVG fails the run and releases nothing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'icons/**'
+      - 'scripts/generate.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-icons
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the release step reads the existing tags
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run generate
+      - name: Commit and tag a release
+        run: |
+          git add -A Sources newton-icons
+          if git diff --cached --quiet; then
+            echo "Generated files are already up to date; nothing to release."
+            exit 0
+          fi
+
+          # Removed or renamed icon = major, new icon = minor, redrawn artwork = patch.
+          enum=Sources/NewtonIcons/NewtonIcon.swift
+          removed=$(git diff --cached -- "$enum" | grep -c '^-    case' || true)
+          added=$(git diff --cached -- "$enum" | grep -c '^+    case' || true)
+          latest=$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          IFS=. read -r major minor patch <<< "${latest:-0.0.0}"
+          if [ "$removed" -gt 0 ]; then
+            next="$((major + 1)).0.0"
+          elif [ "$added" -gt 0 ]; then
+            next="$major.$((minor + 1)).0"
+          else
+            next="$major.$minor.$((patch + 1))"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Generate icons for $next"
+          git tag "$next"
+          git push origin HEAD:main "$next"
+          echo "Released $next" >> "$GITHUB_STEP_SUMMARY"

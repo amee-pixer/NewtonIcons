@@ -11,18 +11,18 @@ source; everything else is generated from them and committed.
      leading `newton.` is dropped from the code name: `.mailDot` / `NewtonIcon.MailDot`.
    - a plain SVG (lowercase name, e.g. `arrow-left.svg`). Plain paths only: Android vector
      drawables have no masks, filters or text.
-2. Run `npm install` once, then `npm run generate`.
-3. Commit `icons/` together with the generated files, then tag a release:
+2. Push it to `main` (or upload it to `icons/` on github.com). Nothing else: the
+   `Generate icons` workflow runs the generator, commits the generated files and tags the next
+   version. A bad SVG fails the workflow and releases nothing; GitHub emails you the reason.
+3. In each app, update the package to the new version and rebuild.
 
-```bash
-git tag 1.1.0 && git push origin main 1.1.0
-```
+To preview locally before pushing, run `npm install` once, then `npm run generate`.
 
 An SVG with one colour becomes a tintable template icon. One with several colours is kept as
 drawn; the generator lists those when it runs.
 
-Versioning: new icons are a minor release, redrawn artwork a patch, a renamed or removed icon a
-major one (it breaks the apps at compile time).
+Versioning, which the workflow applies by itself: new icons are a minor release, redrawn artwork a
+patch, a renamed or removed icon a major one (it breaks the apps at compile time).
 
 ## iOS
 
@@ -31,33 +31,30 @@ Xcode: File > Add Package Dependencies, then this repository's URL.
 ```swift
 import NewtonIcons
 
-NewtonIconView(.home)
-NewtonIconView(.arrowLeft, size: 32).foregroundStyle(.blue)
-Label { Text("Home") } icon: { Image(newtonIcon: .home) }
+NewtonIconView(.archive)
+NewtonIconView(.mailDot, size: 32).foregroundStyle(.blue)
+Label { Text("Archive") } icon: { Image(newtonIcon: .archive) }
 ```
 
 ## Android
 
-`settings.gradle.kts`:
+The Android library (`newton-icons/`) is generated and builds, but it is **not distributed yet**.
+This repository is private, and JitPack only builds public repositories for free, so there is
+no dependency line an app can use today.
 
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        maven { url = uri("https://jitpack.io") }
-    }
-}
-```
+Ways to distribute it later:
 
-App `build.gradle.kts` (replace `<github-user>`):
+- **GitHub Packages**: publish on each tag; apps add a normal dependency plus a GitHub token
+  with `read:packages`.
+- **JitPack**: needs a paid plan while the repository is private, or the repository made public.
+  `jitpack.yml` and the Maven publication in `newton-icons/build.gradle.kts` are already in place.
 
-```kotlin
-implementation("com.github.<github-user>:NewtonIcons:1.0.0")
-```
+Once an app has the library, usage is:
 
 ```kotlin
 import io.pixer.newtonicons.NewtonIcon
 
-val icon = NewtonIcon.Home
+val icon = NewtonIcon.Archive
 Icon(
     painter = painterResource(icon.resId),
     contentDescription = null,
@@ -65,7 +62,8 @@ Icon(
 )
 ```
 
-`resId` is a normal drawable, so it also works in XML views (`setImageResource`).
+`resId` is a normal drawable, so it also works in XML views (`setImageResource`). An SF Symbol
+source has several weights on iOS; Android gets its Regular drawing only.
 
 ## Check a change locally
 
