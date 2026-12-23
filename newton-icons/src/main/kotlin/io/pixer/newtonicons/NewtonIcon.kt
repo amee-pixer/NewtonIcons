@@ -10,6 +10,7 @@ enum class NewtonIcon(val resId: Int, val isTemplate: Boolean) {
     Block(R.drawable.newton_ic_block, true),
     Clock(R.drawable.newton_ic_clock, true),
     Filter(R.drawable.newton_ic_filter, true),
+    Inbox(R.drawable.newton_ic_inbox, true),
     Label(R.drawable.newton_ic_label, true),
     Link(R.drawable.newton_ic_link, true),
     MailDot(R.drawable.newton_ic_mail_dot, true),
