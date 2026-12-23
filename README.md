@@ -28,12 +28,8 @@ patch, a renamed or removed icon a major one (it breaks the apps at compile time
 
 ## iOS
 
-This repository is private, so first give Xcode a GitHub account that can read it: Xcode >
-Settings > Source Control > add a GitHub account with a personal access token (scopes `repo`,
-`admin:public_key`, `user`).
-
-Then: File > Add Package Dependencies, paste this repository's URL, and add the `NewtonIcons`
-product to the app target.
+Xcode: File > Add Package Dependencies, paste this repository's URL, and add the `NewtonIcons`
+product to the app target. The repository is public, so Xcode needs no GitHub account for it.
 
 ```swift
 import NewtonIcons
@@ -45,18 +41,28 @@ Label { Text("Archive") } icon: { Image(newtonIcon: .archive) }
 
 ## Android
 
-The Android library (`newton-icons/`) is generated and builds, but it is **not distributed yet**.
-This repository is private, and JitPack only builds public repositories for free, so there is
-no dependency line an app can use today.
+The Android library (`newton-icons/`) is generated and builds. It is set up for
+[JitPack](https://jitpack.io), which builds a public repository from its git tags
+(`jitpack.yml`, and the Maven publication in `newton-icons/build.gradle.kts`). **No app has pulled it
+through JitPack yet**, so treat the first use as the test.
 
-Ways to distribute it later:
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        maven("https://jitpack.io")
+    }
+}
 
-- **GitHub Packages**: publish on each tag; apps add a normal dependency plus a GitHub token
-  with `read:packages`.
-- **JitPack**: needs a paid plan while the repository is private, or the repository made public.
-  `jitpack.yml` and the Maven publication in `newton-icons/build.gradle.kts` are already in place.
+// app/build.gradle.kts
+dependencies {
+    implementation("com.github.amee-pixer:NewtonIcons:<version>") // a tag, e.g. 1.3.1
+}
+```
 
-Once an app has the library, usage is:
+If that does not resolve, look the tag up on jitpack.io: its build log shows the exact line.
+
+Usage:
 
 ```kotlin
 import io.pixer.newtonicons.NewtonIcon
@@ -78,9 +84,9 @@ source has several weights on iOS; Android gets its Regular drawing only.
 everything else. Use these in design tools: the files in `icons/` are SF Symbol template sheets,
 which Figma imports as the whole sheet.
 
-Designers do not import the SVGs themselves. The icons are components in the **NewtonIcons** Figma
-file, published as a team library: in any Figma file, open Assets > Libraries and switch on
-NewtonIcons. When icons change here, that file is updated from `svg/` and republished.
+There is no Figma library yet. The plan is a NewtonIcons Figma file with one component per icon,
+built from `svg/` and published as a team library; until then, drag the files from `svg/` into
+Figma.
 
 ## Check a change locally
 
