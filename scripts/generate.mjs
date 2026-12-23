@@ -81,16 +81,19 @@ function parseSymbol(svg, file) {
   let half = (right - left) / 2;
   const paths = [...body.matchAll(/<path d="([^"]+)"/g)].map(m => {
     const tokens = m[1].match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g);
+    let command = 'M';
     let isX = true;
     return tokens.map(token => {
       if (/[A-Za-z]/.test(token)) {
-        // Absolute moves, lines and curves only: every number is then an x or a y in turn.
-        if (!'MLCZ'.includes(token)) fail(file + ': unsupported path command "' + token + '"');
-        isX = true;
+        // Absolute commands only. H takes x values and V takes y values; in the others every
+        // number is an x or a y in turn.
+        if (!'MLHVCZ'.includes(token)) fail(file + ': unsupported path command "' + token + '"');
+        command = token;
+        isX = token !== 'V';
         return token;
       }
       const value = Number(token) - (isX ? cx : cy);
-      isX = !isX;
+      if (command !== 'H' && command !== 'V') isX = !isX;
       half = Math.max(half, Math.abs(value));
       return value;
     });
@@ -121,6 +124,35 @@ for (const icon of icons) {
   seen.set(icon.snake, icon.file);
 }
 
+for (const icon of icons) {
+  icon.source = await readFile(path.join(ICONS_DIR, icon.file), 'utf8');
+  icon.symbol = parseSymbol(icon.source, icon.file);
+}
+// One box for every symbol, so they keep the relative sizes they were drawn at.
+const symbolSide = 2 * Math.max(0, ...icons.filter(i => i.symbol).map(i => i.symbol.half));
+
+// Convert everything before touching the output, so a bad SVG fails with the old files intact.
+for (const icon of icons) {
+  if (icon.symbol) {
+    icon.template = true;
+    icon.asset = icon.file.slice(0, -'.svg'.length);
+    icon.svg = symbolToSvg(icon.symbol, symbolSide);
+  } else {
+    icon.template = isTemplate(icon.source);
+    icon.asset = icon.snake;
+    // Neither platform's asset pipeline resolves currentColor; a template icon is tinted anyway.
+    icon.svg = icon.source.replace(/currentColor/gi, '#000000');
+  }
+  try {
+    icon.xml = await svg2vectordrawable(icon.svg, { floatPrecision: 3, xmlTag: true });
+  } catch (error) {
+    fail(icon.file + ': could not convert to an Android vector drawable: ' + error.message);
+  }
+  if (!/<path\b/.test(icon.xml)) {
+    fail(icon.file + ': the Android vector drawable came out with no paths');
+  }
+}
+
 await rm(XCASSETS, { recursive: true, force: true });
 await rm(DRAWABLES, { recursive: true, force: true });
 await mkdir(XCASSETS, { recursive: true });
@@ -131,17 +163,7 @@ const json = value => JSON.stringify(value, null, 2) + '\n';
 await writeFile(path.join(XCASSETS, 'Contents.json'), json({ info: { author: 'xcode', version: 1 } }));
 
 for (const icon of icons) {
-  icon.source = await readFile(path.join(ICONS_DIR, icon.file), 'utf8');
-  icon.symbol = parseSymbol(icon.source, icon.file);
-}
-// One box for every symbol, so they keep the relative sizes they were drawn at.
-const symbolSide = 2 * Math.max(0, ...icons.filter(i => i.symbol).map(i => i.symbol.half));
-
-for (const icon of icons) {
-  let svg;
   if (icon.symbol) {
-    icon.template = true;
-    icon.asset = icon.file.slice(0, -'.svg'.length);
     const symbolset = path.join(XCASSETS, icon.asset + '.symbolset');
     await mkdir(symbolset, { recursive: true });
     await writeFile(path.join(symbolset, icon.file), icon.source);
@@ -152,16 +174,10 @@ for (const icon of icons) {
         symbols: [{ filename: icon.file, idiom: 'universal' }],
       })
     );
-    svg = symbolToSvg(icon.symbol, symbolSide);
   } else {
-    icon.template = isTemplate(icon.source);
-    icon.asset = icon.snake;
-    // Neither platform's asset pipeline resolves currentColor; a template icon is tinted anyway.
-    svg = icon.source.replace(/currentColor/gi, '#000000');
-
     const imageset = path.join(XCASSETS, icon.snake + '.imageset');
     await mkdir(imageset, { recursive: true });
-    await writeFile(path.join(imageset, icon.snake + '.svg'), svg);
+    await writeFile(path.join(imageset, icon.snake + '.svg'), icon.svg);
     await writeFile(
       path.join(imageset, 'Contents.json'),
       json({
@@ -174,15 +190,7 @@ for (const icon of icons) {
       })
     );
   }
-
-  let xml;
-  try {
-    xml = await svg2vectordrawable(svg, { floatPrecision: 3, xmlTag: true });
-  } catch (error) {
-    fail(icon.file + ': could not convert to an Android vector drawable: ' + error.message);
-  }
-  if (!/<path\b/.test(xml)) fail(icon.file + ': the Android vector drawable came out with no paths');
-  await writeFile(path.join(DRAWABLES, ANDROID_PREFIX + icon.snake + '.xml'), xml);
+  await writeFile(path.join(DRAWABLES, ANDROID_PREFIX + icon.snake + '.xml'), icon.xml);
 }
 
 await writeFile(
