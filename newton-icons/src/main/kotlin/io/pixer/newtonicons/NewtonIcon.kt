@@ -20,5 +20,6 @@ enum class NewtonIcon(val resId: Int, val isTemplate: Boolean) {
     Share(R.drawable.newton_ic_share, true),
     Spam(R.drawable.newton_ic_spam, true),
     Star(R.drawable.newton_ic_star, true),
+    Sun(R.drawable.newton_ic_sun, true),
     Trash(R.drawable.newton_ic_trash, true),
 }
