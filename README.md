@@ -102,19 +102,24 @@ drawing.
 
 ## Icon font
 
-`font/NewtonIcons.ttf` holds every single-colour icon as a character, generated with everything
-else. It is for tools that take a typeface: Figma text layers, Keynote, PowerPoint.
+`font/` holds every single-colour icon as a character in five weights, generated with everything
+else: `Newton icons-Light.ttf`, `-Regular`, `-Medium`, `-Semibold` and `-Bold`. They are for
+tools that take a typeface: Figma text layers, Keynote, PowerPoint.
 
-1. Download `font/NewtonIcons.ttf`, open it and press Install. Restart the Figma desktop app.
+1. Download the five files, open them and press Install. Restart the Figma desktop app.
 2. Add a text layer, choose the **NewtonIcons** font and type an icon's name in lowercase with
    underscores: `mail_open`, `sun`, `trash`. The name turns into the icon. Size and colour it
-   like any text.
+   like any text, and pick its weight from the font's weight list.
 
 The names and their character codes are in `font/codepoints.json`. A code is never reused or
 changed, so a design made with an older font keeps its icons after an update.
 
-Limits: a font holds filled shapes in one weight, so each icon is its Regular drawing and a stroke
-icon is frozen at the stroke width in its SVG. For a new icon, download and install the font again.
+Weights: an SF Symbol template draws Ultralight, Regular and Black, and the other weights are
+blends of those, so they are close to what iOS draws but not identical. A stroke icon's SVG is its
+Regular weight; the others scale its stroke width (0.75× Light, 1.25× Medium, 1.5× Semibold,
+2× Bold).
+
+For a new icon, remove the installed fonts in Font Book, then download and install them again.
 
 ## Check a change locally
 

@@ -24,7 +24,19 @@ const DRAWABLES = path.join(root, 'newton-icons/src/main/res/drawable');
 const PLAIN_SVGS = path.join(root, 'svg');
 // The icon font, for tools that take a typeface (Figma text layers, Keynote, PowerPoint).
 const FONT_NAME = 'NewtonIcons';
-const FONT_FILE = path.join(root, 'font', FONT_NAME + '.ttf');
+const FONT_DIR = path.join(root, 'font');
+// One font file per weight. An SF Symbol template draws Ultralight, Regular and Black, so the
+// other weights are blends of two of those; "blend" is how far from the first to the second,
+// taken from where the weight sits on Apple's scale (UIFont.Weight). A stroke icon is drawn at
+// Regular, so "stroke" multiplies its stroke width.
+const WEIGHTS = [
+  { name: 'Light', css: 300, from: 'Ultralight', to: 'Regular', blend: 0.5, stroke: 0.75 },
+  { name: 'Regular', css: 400, from: 'Regular', to: 'Regular', blend: 0, stroke: 1 },
+  { name: 'Medium', css: 500, from: 'Regular', to: 'Black', blend: 0.37, stroke: 1.25 },
+  { name: 'Semibold', css: 600, from: 'Regular', to: 'Black', blend: 0.48, stroke: 1.5 },
+  { name: 'Bold', css: 700, from: 'Regular', to: 'Black', blend: 0.65, stroke: 2 },
+];
+const fontFile = weight => path.join(FONT_DIR, 'Newton icons-' + weight.name + '.ttf');
 // Each icon's character code. It is kept between runs and never reused, so a design made with an
 // older font still shows the same icons after an update.
 const CODEPOINTS = path.join(root, 'font/codepoints.json');
@@ -74,22 +86,22 @@ function isTemplate(svg) {
   return colors.size <= 1;
 }
 
-// The Regular-S drawing of an SF Symbol template, measured from the centre of its box:
-// midway between its side margins, and midway between baseline and cap line.
-function parseSymbol(svg, file) {
+// One drawing of an SF Symbol template (Regular-S unless another weight is named), measured from
+// the centre of its box: midway between its side margins, and midway between baseline and cap line.
+function parseSymbol(svg, file, weight = 'Regular') {
   const group = svg.match(
-    /<g id="Regular-S" transform="matrix\(1 0 0 1 ([-\d.]+) ([-\d.]+)\)">([\s\S]*?)<\/g>/
+    new RegExp('<g id="' + weight + '-S" transform="matrix\\(1 0 0 1 ([-\\d.]+) ([-\\d.]+)\\)">([\\s\\S]*?)</g>')
   );
-  if (!group) return null;
+  if (!group) return weight === 'Regular' ? null : fail(file + ': SF Symbol template has no ' + weight + '-S drawing');
   const [, tx, ty, body] = group;
-  if (body.includes('<g')) fail(file + ': nested groups in Regular-S are not supported');
+  if (body.includes('<g')) fail(file + ': nested groups in ' + weight + '-S are not supported');
   const line = (id, axis) => {
     const m = svg.match(new RegExp('<line id="' + id + '"[^>]*\\b' + axis + '1="([-\\d.]+)"'));
     if (!m) fail(file + ': SF Symbol template has no ' + id + ' guide');
     return Number(m[1]);
   };
-  const left = line('left-margin-Regular-S', 'x');
-  const right = line('right-margin-Regular-S', 'x');
+  const left = line('left-margin-' + weight + '-S', 'x');
+  const right = line('right-margin-' + weight + '-S', 'x');
   const cx = (left + right) / 2 - Number(tx);
   const cy = (line('Baseline-S', 'y') + line('Capline-S', 'y')) / 2 - Number(ty);
 
@@ -113,8 +125,27 @@ function parseSymbol(svg, file) {
       return value;
     });
   });
-  if (paths.length === 0) fail(file + ': Regular-S has no paths');
+  if (paths.length === 0) fail(file + ': ' + weight + '-S has no paths');
   return { paths, half };
+}
+
+// The symbol at one font weight: every point moved part of the way between two of its drawings.
+function blendSymbol(svg, file, weight) {
+  const from = parseSymbol(svg, file, weight.from);
+  if (weight.blend === 0) return from;
+  const to = parseSymbol(svg, file, weight.to);
+  const mismatch = () => fail(file + ': its ' + weight.from + ' and ' + weight.to + ' drawings do not match point for point');
+  if (from.paths.length !== to.paths.length) mismatch();
+  const paths = from.paths.map((tokens, p) => {
+    const other = to.paths[p];
+    if (tokens.length !== other.length) mismatch();
+    return tokens.map((token, i) => {
+      if (typeof token !== typeof other[i]) mismatch();
+      if (typeof token !== 'number') return token === other[i] ? token : mismatch();
+      return token + (other[i] - token) * weight.blend;
+    });
+  });
+  return { paths };
 }
 
 // A plain SVG of the symbol in a square box of the given side, for the Android converter.
@@ -131,7 +162,7 @@ function symbolToSvg(symbol, side) {
 
 // A font glyph is a filled outline, so every stroke becomes a shape of the stroke's width and
 // the whole icon is merged into one path. Returns the path data and the icon's box.
-function toGlyph(svg, file) {
+function toGlyph(svg, file, strokeScale) {
   paper.setup(new paper.Size(1, 1));
   const drawing = paper.project.importSVG(svg, { expandShapes: true });
   const box = drawing.bounds;
@@ -146,7 +177,7 @@ function toGlyph(svg, file) {
     if (item.hasFill()) shapes.push(item.clone({ insert: false }));
     if (item.hasStroke()) {
       shapes.push(
-        offsetStroke(item, item.strokeWidth / 2, {
+        offsetStroke(item, (item.strokeWidth * strokeScale) / 2, {
           cap: item.strokeCap === 'round' ? 'round' : 'butt',
           join: item.strokeJoin,
           insert: false,
@@ -159,14 +190,25 @@ function toGlyph(svg, file) {
   return { d: glyph.pathData, box };
 }
 
-function buildFont(glyphs) {
+function buildFont(glyphs, weight) {
   return new Promise((resolve, reject) => {
-    const stream = new SVGIcons2SVGFontStream({ fontName: FONT_NAME, fontHeight: 1000, normalize: true, log() {} });
+    const stream = new SVGIcons2SVGFontStream({
+      fontName: FONT_NAME,
+      fontWeight: weight.css,
+      fontHeight: 1000,
+      normalize: true,
+      log() {},
+    });
     const chunks = [];
     stream.on('data', chunk => chunks.push(chunk)).on('error', reject);
     stream.on('end', () => {
       // A fixed timestamp keeps the file identical between runs when no icon changed.
-      const ttf = svg2ttf(Buffer.concat(chunks.map(c => Buffer.from(c))).toString(), { ts: 1 });
+      const ttf = svg2ttf(Buffer.concat(chunks.map(c => Buffer.from(c))).toString(), {
+        ts: 1,
+        familyname: FONT_NAME,
+        subfamilyname: weight.name,
+        fullname: FONT_NAME + '-' + weight.name,
+      });
       resolve(Buffer.from(ttf.buffer));
     });
     for (const glyph of glyphs) {
@@ -219,22 +261,28 @@ for (const icon of icons) {
 }
 
 const codepoints = JSON.parse(await readFile(CODEPOINTS, 'utf8').catch(() => '{}'));
-const glyphs = [];
-for (const icon of icons.filter(i => i.template)) {
+const inFont = icons.filter(i => i.template);
+for (const icon of inFont) {
   if (!(icon.snake in codepoints)) {
     codepoints[icon.snake] = Math.max(FIRST_CODEPOINT - 1, ...Object.values(codepoints)) + 1;
   }
-  const { d, box } = toGlyph(icon.svg, icon.file);
-  const viewBox = [box.x, box.y, box.width, box.height].join(' ');
-  glyphs.push({
-    name: icon.snake,
-    code: codepoints[icon.snake],
-    svg:
-      '<svg xmlns="http://www.w3.org/2000/svg" width="' + box.width + '" height="' + box.height +
-      '" viewBox="' + viewBox + '"><path d="' + d + '"/></svg>',
-  });
 }
-const font = await buildFont(glyphs);
+const fonts = [];
+for (const weight of WEIGHTS) {
+  const glyphs = inFont.map(icon => {
+    const svg = icon.symbol ? symbolToSvg(blendSymbol(icon.source, icon.file, weight), symbolSide) : icon.svg;
+    const { d, box } = toGlyph(svg, icon.file, weight.stroke);
+    const viewBox = [box.x, box.y, box.width, box.height].join(' ');
+    return {
+      name: icon.snake,
+      code: codepoints[icon.snake],
+      svg:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="' + box.width + '" height="' + box.height +
+        '" viewBox="' + viewBox + '"><path d="' + d + '"/></svg>',
+    };
+  });
+  fonts.push({ weight, data: await buildFont(glyphs, weight) });
+}
 
 await rm(XCASSETS, { recursive: true, force: true });
 await rm(DRAWABLES, { recursive: true, force: true });
@@ -243,8 +291,11 @@ await mkdir(XCASSETS, { recursive: true });
 await mkdir(DRAWABLES, { recursive: true });
 await mkdir(PLAIN_SVGS, { recursive: true });
 await mkdir(path.dirname(KOTLIN_ENUM), { recursive: true });
-await mkdir(path.dirname(FONT_FILE), { recursive: true });
-await writeFile(FONT_FILE, font);
+await mkdir(FONT_DIR, { recursive: true });
+for (const stale of (await readdir(FONT_DIR)).filter(f => f.endsWith('.ttf'))) {
+  await rm(path.join(FONT_DIR, stale));
+}
+for (const font of fonts) await writeFile(fontFile(font.weight), font.data);
 await writeFile(CODEPOINTS, JSON.stringify(codepoints, null, 2) + '\n');
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
