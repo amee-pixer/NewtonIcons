@@ -114,10 +114,10 @@ tools that take a typeface: Figma text layers, Keynote, PowerPoint.
 The names and their character codes are in `font/codepoints.json`. A code is never reused or
 changed, so a design made with an older font keeps its icons after an update.
 
-Weights: an SF Symbol template draws Ultralight, Regular and Black, and the other weights are
-blends of those, so they are close to what iOS draws but not identical. A stroke icon's SVG is its
-Regular weight; the others scale its stroke width (0.75× Light, 1.25× Medium, 1.5× Semibold,
-2× Bold).
+Weights: an icon's Regular drawing is the only one the font uses, and the other weights make its
+lines thinner or thicker (0.75× Light, 1.25× Medium, 1.5× Semibold, 2× Bold) with round ends and
+corners. For an SF Symbol this is not the template's own Ultralight and Black drawings, so the
+font's weights differ a little from what iOS draws.
 
 For a new icon, remove the installed fonts in Font Book, then download and install them again.
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import paper from 'paper-jsdom';
-import { offsetStroke } from 'paperjs-offset';
+import { offset, offsetStroke } from 'paperjs-offset';
 import { SVGIcons2SVGFontStream } from 'svgicons2svgfont';
 
 const require = createRequire(import.meta.url);
@@ -25,16 +25,14 @@ const PLAIN_SVGS = path.join(root, 'svg');
 // The icon font, for tools that take a typeface (Figma text layers, Keynote, PowerPoint).
 const FONT_NAME = 'NewtonIcons';
 const FONT_DIR = path.join(root, 'font');
-// One font file per weight. An SF Symbol template draws Ultralight, Regular and Black, so the
-// other weights are blends of two of those; "blend" is how far from the first to the second,
-// taken from where the weight sits on Apple's scale (UIFont.Weight). A stroke icon is drawn at
-// Regular, so "stroke" multiplies its stroke width.
+// One font file per weight. An icon's SVG is its Regular weight; "scale" is how thick its lines
+// are in the other weights, as a multiple of that.
 const WEIGHTS = [
-  { name: 'Light', css: 300, from: 'Ultralight', to: 'Regular', blend: 0.5, stroke: 0.75 },
-  { name: 'Regular', css: 400, from: 'Regular', to: 'Regular', blend: 0, stroke: 1 },
-  { name: 'Medium', css: 500, from: 'Regular', to: 'Black', blend: 0.37, stroke: 1.25 },
-  { name: 'Semibold', css: 600, from: 'Regular', to: 'Black', blend: 0.48, stroke: 1.5 },
-  { name: 'Bold', css: 700, from: 'Regular', to: 'Black', blend: 0.65, stroke: 2 },
+  { name: 'Light', css: 300, scale: 0.75 },
+  { name: 'Regular', css: 400, scale: 1 },
+  { name: 'Medium', css: 500, scale: 1.25 },
+  { name: 'Semibold', css: 600, scale: 1.5 },
+  { name: 'Bold', css: 700, scale: 2 },
 ];
 const fontFile = weight => path.join(FONT_DIR, 'Newton icons-' + weight.name + '.ttf');
 // Each icon's character code. It is kept between runs and never reused, so a design made with an
@@ -86,22 +84,22 @@ function isTemplate(svg) {
   return colors.size <= 1;
 }
 
-// One drawing of an SF Symbol template (Regular-S unless another weight is named), measured from
-// the centre of its box: midway between its side margins, and midway between baseline and cap line.
-function parseSymbol(svg, file, weight = 'Regular') {
+// The Regular-S drawing of an SF Symbol template, measured from the centre of its box:
+// midway between its side margins, and midway between baseline and cap line.
+function parseSymbol(svg, file) {
   const group = svg.match(
-    new RegExp('<g id="' + weight + '-S" transform="matrix\\(1 0 0 1 ([-\\d.]+) ([-\\d.]+)\\)">([\\s\\S]*?)</g>')
+    /<g id="Regular-S" transform="matrix\(1 0 0 1 ([-\d.]+) ([-\d.]+)\)">([\s\S]*?)<\/g>/
   );
-  if (!group) return weight === 'Regular' ? null : fail(file + ': SF Symbol template has no ' + weight + '-S drawing');
+  if (!group) return null;
   const [, tx, ty, body] = group;
-  if (body.includes('<g')) fail(file + ': nested groups in ' + weight + '-S are not supported');
+  if (body.includes('<g')) fail(file + ': nested groups in Regular-S are not supported');
   const line = (id, axis) => {
     const m = svg.match(new RegExp('<line id="' + id + '"[^>]*\\b' + axis + '1="([-\\d.]+)"'));
     if (!m) fail(file + ': SF Symbol template has no ' + id + ' guide');
     return Number(m[1]);
   };
-  const left = line('left-margin-' + weight + '-S', 'x');
-  const right = line('right-margin-' + weight + '-S', 'x');
+  const left = line('left-margin-Regular-S', 'x');
+  const right = line('right-margin-Regular-S', 'x');
   const cx = (left + right) / 2 - Number(tx);
   const cy = (line('Baseline-S', 'y') + line('Capline-S', 'y')) / 2 - Number(ty);
 
@@ -125,27 +123,8 @@ function parseSymbol(svg, file, weight = 'Regular') {
       return value;
     });
   });
-  if (paths.length === 0) fail(file + ': ' + weight + '-S has no paths');
+  if (paths.length === 0) fail(file + ': Regular-S has no paths');
   return { paths, half };
-}
-
-// The symbol at one font weight: every point moved part of the way between two of its drawings.
-function blendSymbol(svg, file, weight) {
-  const from = parseSymbol(svg, file, weight.from);
-  if (weight.blend === 0) return from;
-  const to = parseSymbol(svg, file, weight.to);
-  const mismatch = () => fail(file + ': its ' + weight.from + ' and ' + weight.to + ' drawings do not match point for point');
-  if (from.paths.length !== to.paths.length) mismatch();
-  const paths = from.paths.map((tokens, p) => {
-    const other = to.paths[p];
-    if (tokens.length !== other.length) mismatch();
-    return tokens.map((token, i) => {
-      if (typeof token !== typeof other[i]) mismatch();
-      if (typeof token !== 'number') return token === other[i] ? token : mismatch();
-      return token + (other[i] - token) * weight.blend;
-    });
-  });
-  return { paths };
 }
 
 // A plain SVG of the symbol in a square box of the given side, for the Android converter.
@@ -162,7 +141,10 @@ function symbolToSvg(symbol, side) {
 
 // A font glyph is a filled outline, so every stroke becomes a shape of the stroke's width and
 // the whole icon is merged into one path. Returns the path data and the icon's box.
-function toGlyph(svg, file, strokeScale) {
+// "scale" makes the lines that much thicker or thinner: a stroke by its width, and a filled
+// shape (an SF Symbol's lines are drawn as outlines) by moving its edge out or in with round
+// corners, so line ends and corners stay round at every weight.
+function toGlyph(svg, file, scale) {
   paper.setup(new paper.Size(1, 1));
   const drawing = paper.project.importSVG(svg, { expandShapes: true });
   const box = drawing.bounds;
@@ -174,10 +156,27 @@ function toGlyph(svg, file, strokeScale) {
   for (const item of drawing.getItems({ match: whole })) {
     if (item.clipMask) continue;
     const shapes = [];
-    if (item.hasFill()) shapes.push(item.clone({ insert: false }));
+    if (item.hasFill()) {
+      let shape = item.clone({ insert: false });
+      if (scale !== 1) {
+        // A line drawn as an outline is about twice its area over its edge length wide.
+        const lineWidth = (2 * Math.abs(shape.area)) / shape.length;
+        // Exports leave near-zero-length segments on a path, and moving the edge breaks on them.
+        for (const ring of shape.children ?? [shape]) {
+          for (const curve of [...ring.curves].reverse()) {
+            if (curve.length < lineWidth * 0.02 && ring.segments.length > 3) {
+              curve.segment1.handleOut = curve.segment2.handleOut;
+              curve.segment2.remove();
+            }
+          }
+        }
+        shape = offset(shape, (lineWidth * (scale - 1)) / 2, { join: 'round', insert: false });
+      }
+      shapes.push(shape);
+    }
     if (item.hasStroke()) {
       shapes.push(
-        offsetStroke(item, (item.strokeWidth * strokeScale) / 2, {
+        offsetStroke(item, (item.strokeWidth * scale) / 2, {
           cap: item.strokeCap === 'round' ? 'round' : 'butt',
           join: item.strokeJoin,
           insert: false,
@@ -270,8 +269,7 @@ for (const icon of inFont) {
 const fonts = [];
 for (const weight of WEIGHTS) {
   const glyphs = inFont.map(icon => {
-    const svg = icon.symbol ? symbolToSvg(blendSymbol(icon.source, icon.file, weight), symbolSide) : icon.svg;
-    const { d, box } = toGlyph(svg, icon.file, weight.stroke);
+    const { d, box } = toGlyph(icon.svg, icon.file, weight.scale);
     const viewBox = [box.x, box.y, box.width, box.height].join(' ');
     return {
       name: icon.snake,
