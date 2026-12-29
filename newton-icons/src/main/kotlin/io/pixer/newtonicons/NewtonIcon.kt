@@ -6,6 +6,7 @@ package io.pixer.newtonicons
  * multi-colour artwork, which should be drawn without a tint.
  */
 enum class NewtonIcon(val resId: Int, val isTemplate: Boolean) {
+    ArrowDownUp(R.drawable.newton_ic_arrow_down_up, true),
     Funnel(R.drawable.newton_ic_funnel, true),
     Archive(R.drawable.newton_ic_archive, true),
     Block(R.drawable.newton_ic_block, true),
