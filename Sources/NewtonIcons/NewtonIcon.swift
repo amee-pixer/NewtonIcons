@@ -3,10 +3,10 @@
 /// Every icon in the library. The raw value is the asset name.
 public enum NewtonIcon: String, CaseIterable, Sendable {
     case `arrowDownUp` = "arrow_down_up"
+    case `clock` = "clock"
     case `funnel` = "funnel"
     case `archive` = "newton.archive"
     case `block` = "newton.block"
-    case `clock` = "newton.clock"
     case `filter` = "newton.filter"
     case `inbox` = "newton.inbox"
     case `label` = "newton.label"

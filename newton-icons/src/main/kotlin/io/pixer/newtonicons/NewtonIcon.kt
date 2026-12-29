@@ -7,10 +7,10 @@ package io.pixer.newtonicons
  */
 enum class NewtonIcon(val resId: Int, val isTemplate: Boolean) {
     ArrowDownUp(R.drawable.newton_ic_arrow_down_up, true),
+    Clock(R.drawable.newton_ic_clock, true),
     Funnel(R.drawable.newton_ic_funnel, true),
     Archive(R.drawable.newton_ic_archive, true),
     Block(R.drawable.newton_ic_block, true),
-    Clock(R.drawable.newton_ic_clock, true),
     Filter(R.drawable.newton_ic_filter, true),
     Inbox(R.drawable.newton_ic_inbox, true),
     Label(R.drawable.newton_ic_label, true),
