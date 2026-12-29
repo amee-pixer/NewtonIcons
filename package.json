@@ -6,6 +6,11 @@
     "generate": "node scripts/generate.mjs"
   },
   "devDependencies": {
-    "svg2vectordrawable": "^2.9.1"
+    "paper": "^0.17.1",
+    "paper-jsdom": "^0.17.1",
+    "paperjs-offset": "^2.2.2",
+    "svg2ttf": "^6.1.0",
+    "svg2vectordrawable": "^2.9.1",
+    "svgicons2svgfont": "^16.0.0"
   }
 }

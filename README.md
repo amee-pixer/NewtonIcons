@@ -100,6 +100,22 @@ redrawn icon appears in the panel as soon as it is released here, with nothing t
 icon already placed in a design is a copy and does not change; insert it again to get the new
 drawing.
 
+## Icon font
+
+`font/NewtonIcons.ttf` holds every single-colour icon as a character, generated with everything
+else. It is for tools that take a typeface: Figma text layers, Keynote, PowerPoint.
+
+1. Download `font/NewtonIcons.ttf`, open it and press Install. Restart the Figma desktop app.
+2. Add a text layer, choose the **NewtonIcons** font and type an icon's name in lowercase with
+   underscores: `mail_open`, `sun`, `trash`. The name turns into the icon. Size and colour it
+   like any text.
+
+The names and their character codes are in `font/codepoints.json`. A code is never reused or
+changed, so a design made with an older font keeps its icons after an update.
+
+Limits: a font holds filled shapes in one weight, so each icon is its Regular drawing and a stroke
+icon is frozen at the stroke width in its SVG. For a new icon, download and install the font again.
+
 ## Check a change locally
 
 ```bash

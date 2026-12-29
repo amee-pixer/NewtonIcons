@@ -1,13 +1,19 @@
-// Generates the iOS asset catalog + Swift enum and the Android vector drawables + Kotlin enum
-// from icons/*.svg. Run: npm run generate. Everything it writes is overwritten on each run.
+// Generates the iOS asset catalog + Swift enum, the Android vector drawables + Kotlin enum, plain
+// SVGs and an icon font from icons/*.svg. Run: npm run generate. Everything it writes is overwritten on each run.
 // A source is either a plain SVG or an SF Symbol template (exported from the SF Symbols app):
 // a template ships to iOS as a custom symbol, and its Regular-S drawing becomes the Android icon.
 import { readdir, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import paper from 'paper-jsdom';
+import { offsetStroke } from 'paperjs-offset';
+import { SVGIcons2SVGFontStream } from 'svgicons2svgfont';
 
-const svg2vectordrawable = createRequire(import.meta.url)('svg2vectordrawable');
+const require = createRequire(import.meta.url);
+const svg2vectordrawable = require('svg2vectordrawable');
+const svg2ttf = require('svg2ttf');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ICONS_DIR = path.join(root, 'icons');
@@ -16,6 +22,13 @@ const SWIFT_ENUM = path.join(root, 'Sources/NewtonIcons/NewtonIcon.swift');
 const DRAWABLES = path.join(root, 'newton-icons/src/main/res/drawable');
 // One plain SVG per icon, for design tools such as Figma that cannot read a symbol template.
 const PLAIN_SVGS = path.join(root, 'svg');
+// The icon font, for tools that take a typeface (Figma text layers, Keynote, PowerPoint).
+const FONT_NAME = 'NewtonIcons';
+const FONT_FILE = path.join(root, 'font', FONT_NAME + '.ttf');
+// Each icon's character code. It is kept between runs and never reused, so a design made with an
+// older font still shows the same icons after an update.
+const CODEPOINTS = path.join(root, 'font/codepoints.json');
+const FIRST_CODEPOINT = 0xe001;
 const KOTLIN_PACKAGE = 'io.pixer.newtonicons';
 const KOTLIN_ENUM = path.join(
   root,
@@ -116,6 +129,56 @@ function symbolToSvg(symbol, side) {
   );
 }
 
+// A font glyph is a filled outline, so every stroke becomes a shape of the stroke's width and
+// the whole icon is merged into one path. Returns the path data and the icon's box.
+function toGlyph(svg, file) {
+  paper.setup(new paper.Size(1, 1));
+  const drawing = paper.project.importSVG(svg, { expandShapes: true });
+  const box = drawing.bounds;
+  let glyph = null;
+  // A path with holes is one compound path; taking its rings one by one would fill the holes.
+  const whole = item =>
+    item instanceof paper.CompoundPath ||
+    (item instanceof paper.Path && !(item.parent instanceof paper.CompoundPath));
+  for (const item of drawing.getItems({ match: whole })) {
+    if (item.clipMask) continue;
+    const shapes = [];
+    if (item.hasFill()) shapes.push(item.clone({ insert: false }));
+    if (item.hasStroke()) {
+      shapes.push(
+        offsetStroke(item, item.strokeWidth / 2, {
+          cap: item.strokeCap === 'round' ? 'round' : 'butt',
+          join: item.strokeJoin,
+          insert: false,
+        })
+      );
+    }
+    for (const shape of shapes) glyph = glyph ? glyph.unite(shape, { insert: false }) : shape;
+  }
+  if (!glyph || glyph.isEmpty()) fail(file + ': nothing to draw in the icon font');
+  return { d: glyph.pathData, box };
+}
+
+function buildFont(glyphs) {
+  return new Promise((resolve, reject) => {
+    const stream = new SVGIcons2SVGFontStream({ fontName: FONT_NAME, fontHeight: 1000, normalize: true, log() {} });
+    const chunks = [];
+    stream.on('data', chunk => chunks.push(chunk)).on('error', reject);
+    stream.on('end', () => {
+      // A fixed timestamp keeps the file identical between runs when no icon changed.
+      const ttf = svg2ttf(Buffer.concat(chunks.map(c => Buffer.from(c))).toString(), { ts: 1 });
+      resolve(Buffer.from(ttf.buffer));
+    });
+    for (const glyph of glyphs) {
+      const source = Readable.from([glyph.svg]);
+      // The second entry is a ligature: typing the icon's name in this font draws the icon.
+      source.metadata = { name: glyph.name, unicode: [String.fromCodePoint(glyph.code), glyph.name] };
+      stream.write(source);
+    }
+    stream.end();
+  });
+}
+
 const files = (await readdir(ICONS_DIR)).filter(f => f.toLowerCase().endsWith('.svg')).sort();
 if (files.length === 0) fail('no .svg files in icons/');
 
@@ -155,6 +218,24 @@ for (const icon of icons) {
   }
 }
 
+const codepoints = JSON.parse(await readFile(CODEPOINTS, 'utf8').catch(() => '{}'));
+const glyphs = [];
+for (const icon of icons.filter(i => i.template)) {
+  if (!(icon.snake in codepoints)) {
+    codepoints[icon.snake] = Math.max(FIRST_CODEPOINT - 1, ...Object.values(codepoints)) + 1;
+  }
+  const { d, box } = toGlyph(icon.svg, icon.file);
+  const viewBox = [box.x, box.y, box.width, box.height].join(' ');
+  glyphs.push({
+    name: icon.snake,
+    code: codepoints[icon.snake],
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + box.width + '" height="' + box.height +
+      '" viewBox="' + viewBox + '"><path d="' + d + '"/></svg>',
+  });
+}
+const font = await buildFont(glyphs);
+
 await rm(XCASSETS, { recursive: true, force: true });
 await rm(DRAWABLES, { recursive: true, force: true });
 await rm(PLAIN_SVGS, { recursive: true, force: true });
@@ -162,6 +243,9 @@ await mkdir(XCASSETS, { recursive: true });
 await mkdir(DRAWABLES, { recursive: true });
 await mkdir(PLAIN_SVGS, { recursive: true });
 await mkdir(path.dirname(KOTLIN_ENUM), { recursive: true });
+await mkdir(path.dirname(FONT_FILE), { recursive: true });
+await writeFile(FONT_FILE, font);
+await writeFile(CODEPOINTS, JSON.stringify(codepoints, null, 2) + '\n');
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
 await writeFile(path.join(XCASSETS, 'Contents.json'), json({ info: { author: 'xcode', version: 1 } }));
